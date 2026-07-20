@@ -1,0 +1,14 @@
+*.local
+*.local.*
+.local/
+
+# 明細CSV（個人情報）
+input/
+
+# 生成された仕訳CSV
+output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
