@@ -15,12 +15,12 @@ def format_row(
     memo = memo[:30]
     return [
         "2000", "", "",
-        date.strftime("%Y%m%d"),
+        date.strftime("%Y/%m/%d"),
         debit_account, "", "",
-        debit_tax,
+        "",
         str(amount), "",
         credit_account, "", "",
-        credit_tax,
+        "",
         str(amount), "",
         memo,
     ]

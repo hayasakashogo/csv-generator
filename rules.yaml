@@ -5,18 +5,29 @@ card_rules:
     tax: "課対仕入10%"
     month_offset: -1
     expense_day: "end"
+    memo: "電気代"
 
   - keywords: ["東京ガス", "大阪ガス", "ガス料金"]
     debit_account: "水道光熱費"
     tax: "課対仕入10%"
     month_offset: -1
     expense_day: "end"
+    memo: "ガス代"
+
+  # パターンB：当月末に費用計上（Claude・WiFi）— au より先に配置
+  - keywords: ["CLAUDE.AI", "ANTHROPIC", "OPENAI", "ChatGPT"]
+    debit_account: "通信費"
+    tax: "課対仕入10%"
+    month_offset: 0
+    expense_day: "end"
+    memo: "Claude Code使用量"
 
   - keywords: ["ラクテンモバイル", "楽天モバイル", "ドコモ", "ソフトバンク", "au", "通信料"]
     debit_account: "通信費"
     tax: "課対仕入10%"
     month_offset: -1
     expense_day: "end"
+    memo: "携帯代"
 
   # パターンA'：2ヶ月按分（水道代）
   - keywords: ["水道局", "水道料金"]
@@ -24,21 +35,16 @@ card_rules:
     tax: "課対仕入10%"
     split_months: 2
     expense_day: "end"
-
-  # パターンB：当月末に費用計上（Claude・WiFi）
-  - keywords: ["CLAUDE.AI", "ANTHROPIC", "OPENAI", "ChatGPT"]
-    debit_account: "通信費"
-    tax: "課対仕入10%"
-    month_offset: 0
-    expense_day: "end"
+    memo: "水道代"
 
   - keywords: ["GMOとくとく", "GMO", "ＢＢ"]
     debit_account: "通信費"
     tax: "課対仕入10%"
     month_offset: 0
     expense_day: "end"
+    memo: "WiFi代"
 
-  # 通常パターン：利用日そのまま
+  # 通常パターン：利用日そのまま（memo なし → CSV生データ）
   - keywords: ["Amazon", "アマゾン"]
     debit_account: "消耗品費"
     tax: "課対仕入10%"
@@ -65,21 +71,32 @@ bank_rules:
     credit_account: "受取利息"
     tax: "対象外"
 
-  - keywords: ["国民健康保険", "健康保険"]
-    debit_account: "事業主貸"
-    credit_account: "普通預金"
-    tax: "対象外"
 
-  - keywords: ["国民年金", "年金"]
-    debit_account: "事業主貸"
-    credit_account: "普通預金"
-    tax: "対象外"
-
-  # 売上入金（受入金額列にのみ適用）
+  # 売掛金回収（受入金額列にのみ適用）
   - keywords: ["振込", "入金"]
     debit_account: "普通預金"
-    credit_account: "売上高"
-    tax: "課対売上10%"
+    credit_account: "売掛金"
+    tax: "対象外"
+    withholding_rate: 0.1021
+    consumption_tax_rate: 0.1
+    withholding_account: "仮払源泉所得税"
+    memo: "売上(回収)"
+    month_offset: -1
+
+  # エポスカード保証会社 → 翌月家賃の前払金として計上
+  - keywords: ["エポスカード"]
+    debit_account: "前払金"
+    credit_account: "普通預金"
+    tax: "対象外"
+    memo: "事務所家賃"
+    month_offset: 1
+
+  # カード引き落とし（トークン完全一致で三井住友カード等を除外）
+  - keywords: ["=カード"]
+    debit_account: "事業主貸"
+    credit_account: "普通預金"
+    tax: "対象外"
+    memo: "年金、保険料の支払い、生活費のためプライベート口座へ入金"
 
   # デフォルト
   - keywords: ["*"]
@@ -88,13 +105,15 @@ bank_rules:
     tax: "対象外"
 
 fixed_entries:
-  - name: "家賃前払"
-    day: 27
-    debit_account: "前払金"
-    credit_account: "事業主貸"
-    amount: 137020
-    tax: "対象外"
-    memo: "家賃前払（エポスカード）"
+  - name: "売上計上"
+    day: "end"
+    month_offset: -1
+    debit_account: "売掛金"
+    credit_account: "売上高"
+    amount: 671000
+    debit_tax: "対象外"
+    credit_tax: "対象外"
+    memo: "売上"
 
   - name: "家賃振替"
     day: 1
@@ -102,4 +121,4 @@ fixed_entries:
     credit_account: "前払金"
     amount: 137020
     tax: "課対仕入10%"
-    memo: "事務所家賃"
+    memo: "事務所家賃（発生）"

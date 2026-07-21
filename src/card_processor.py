@@ -54,6 +54,7 @@ def process(path: str, config: dict, rules: list[dict]) -> list[list[str]]:
         if debit.startswith("!"):
             print(f"[要確認] {use_date} {desc} ¥{amount:,}")
 
+        rule_memo = rule.get("memo")
         split = rule.get("split_months")
         if split:
             per = amount // split
@@ -62,7 +63,11 @@ def process(path: str, config: dict, rules: list[dict]) -> list[list[str]]:
                 y, m = _shift_month(use_date, -i)
                 expense_date = _month_end(y, m)
                 a = per + (remainder if i == 1 else 0)
-                rows.append(format_row(expense_date, debit, tax, a, "事業主貸", "対象外", desc))
+                if rule_memo:
+                    entry_memo = f"{expense_date.year}年{expense_date.month}月分{rule_memo}（月割）"
+                else:
+                    entry_memo = f"{desc}（{split}ヶ月割）"
+                rows.append(format_row(expense_date, debit, tax, a, "事業主貸", "対象外", entry_memo))
         else:
             offset = rule.get("month_offset", 0)
             y, m = _shift_month(use_date, offset)
@@ -70,6 +75,10 @@ def process(path: str, config: dict, rules: list[dict]) -> list[list[str]]:
                 expense_date = _month_end(y, m)
             else:
                 expense_date = use_date
-            rows.append(format_row(expense_date, debit, tax, amount, "事業主貸", "対象外", desc))
+            if rule_memo:
+                entry_memo = f"{expense_date.year}年{expense_date.month}月分{rule_memo}"
+            else:
+                entry_memo = desc
+            rows.append(format_row(expense_date, debit, tax, amount, "事業主貸", "対象外", entry_memo))
 
     return rows
