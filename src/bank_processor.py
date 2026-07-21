@@ -89,8 +89,13 @@ def process(path: str, config: dict, rules: list[dict]) -> list[list[str]]:
                 gross = round(deposit / (1 - wh_rate / (1 + ct_rate)))
                 withholding = gross - deposit
                 wh_acct = rule.get("withholding_account", "仮払源泉所得税")
+                wh_memo_key = rule.get("withholding_memo")
+                if wh_memo_key:
+                    wh_entry_memo = f"{my}年{mm}月分{wh_memo_key}"
+                else:
+                    wh_entry_memo = entry_memo
                 rows.append(format_row(txn_date, debit, tax_d, deposit, credit, tax_c, entry_memo))
-                rows.append(format_row(txn_date, wh_acct, "対象外", withholding, credit, "対象外", entry_memo))
+                rows.append(format_row(txn_date, wh_acct, "対象外", withholding, credit, "対象外", wh_entry_memo))
             else:
                 rows.append(format_row(txn_date, debit, tax_d, deposit, credit, tax_c, entry_memo))
 
