@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -22,6 +22,13 @@ const TABS: { key: Source | "all"; label: string }[] = [
   { key: "bank", label: "銀行" },
   { key: "fixed", label: "固定" },
   { key: "manual", label: "手動" },
+];
+
+const ACCOUNT_OPTIONS = [
+  "水道光熱費", "通信費", "消耗品費", "支払手数料", "旅費交通費", "地代家賃",
+  "普通預金", "前払金", "売掛金", "受取報酬の源泉徴収税",
+  "事業主貸", "事業主借",
+  "売上高", "受取利息",
 ];
 
 const TAX_OPTIONS = [
@@ -82,6 +89,104 @@ function EditableCell({
     >
       {value || <span className="text-muted-foreground italic">—</span>}
     </span>
+  );
+}
+
+function DateCell({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  // データは YYYY/MM/DD、input[type=date] は YYYY-MM-DD
+  const toInput = (v: string) => v.replace(/\//g, "-");
+  const toData  = (v: string) => v.replace(/-/g, "/");
+
+  return (
+    <input
+      type="date"
+      value={toInput(value)}
+      onChange={(e) => { if (e.target.value) onSave(toData(e.target.value)); }}
+      className="w-full bg-transparent text-sm focus:outline-none cursor-pointer"
+    />
+  );
+}
+
+function AccountCell({
+  value,
+  onSave,
+  className,
+}: {
+  value: string;
+  onSave: (v: string) => void;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [dropPos, setDropPos] = useState({ top: 0, left: 0, width: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const commit = useCallback(() => {
+    setOpen(false);
+    if (draft !== value) onSave(draft);
+  }, [draft, value, onSave]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) commit();
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open, commit]);
+
+  // position: fixed で計算（テーブルのoverflow clippingを回避）
+  useEffect(() => {
+    if (open && inputRef.current) {
+      const r = inputRef.current.getBoundingClientRect();
+      setDropPos({ top: r.bottom + 2, left: r.left, width: r.width });
+    }
+  }, [open]);
+
+  const filtered = ACCOUNT_OPTIONS.filter((a) => draft === "" || a.includes(draft));
+
+  if (!open) {
+    return (
+      <span
+        onClick={() => { setDraft(value); setOpen(true); }}
+        className={cn("cursor-pointer select-none block truncate", className)}
+      >
+        {value || <span className="text-muted-foreground italic">—</span>}
+      </span>
+    );
+  }
+
+  return (
+    <div ref={containerRef}>
+      <input
+        ref={inputRef}
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") { setDraft(value); setOpen(false); }
+        }}
+        className="w-full bg-background border border-ring rounded px-1 py-0.5 text-sm focus:outline-none"
+      />
+      {filtered.length > 0 && (
+        <ul
+          style={{ position: "fixed", top: dropPos.top, left: dropPos.left, minWidth: dropPos.width }}
+          className="z-[9999] max-h-52 w-44 overflow-y-auto rounded border border-border bg-white shadow-lg text-sm text-black"
+        >
+          {filtered.map((a) => (
+            <li
+              key={a}
+              onMouseDown={(e) => { e.preventDefault(); onSave(a); setOpen(false); }}
+              className="px-2 py-1.5 cursor-pointer hover:bg-accent"
+            >
+              {a}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -195,17 +300,17 @@ export function JournalTable({ rows, onChange }: Props) {
     col.accessor("date", {
       header: "日付",
       cell: (info) => (
-        <EditableCell
+        <DateCell
           value={info.getValue()}
           onSave={(v) => update(info.row.original.id, "date", v)}
         />
       ),
-      size: 110,
+      size: 130,
     }),
     col.accessor("debit_account", {
       header: "借方科目",
       cell: (info) => (
-        <EditableCell
+        <AccountCell
           value={info.getValue()}
           onSave={(v) => update(info.row.original.id, "debit_account", v)}
           className={info.getValue().startsWith("!") ? "text-destructive font-medium" : ""}
@@ -238,7 +343,7 @@ export function JournalTable({ rows, onChange }: Props) {
     col.accessor("credit_account", {
       header: "貸方科目",
       cell: (info) => (
-        <EditableCell
+        <AccountCell
           value={info.getValue()}
           onSave={(v) => update(info.row.original.id, "credit_account", v)}
           className={info.getValue().startsWith("!") ? "text-destructive font-medium" : ""}

@@ -79,7 +79,7 @@ bank_rules:
     tax: "対象外"
     withholding_rate: 0.1021
     consumption_tax_rate: 0.1
-    withholding_account: "仮払源泉所得税"
+    withholding_account: "受取報酬の源泉徴収税"
     memo: "売上(回収)"
     month_offset: -1
 
