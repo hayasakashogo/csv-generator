@@ -1,6 +1,7 @@
 *.local
 *.local.*
 .local/
+.playwright-mcp/
 
 # 明細CSV（個人情報）
 input/
