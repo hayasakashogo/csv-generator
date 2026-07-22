@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src import bank_processor, card_processor, fixed_entries
+from src.smart_formatter import to_smart_row
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIST = os.path.join(BASE_DIR, "frontend", "dist")
@@ -108,18 +109,20 @@ async def export(req: ExportRequest):
     buf = io.StringIO()
     writer = csv.writer(buf, quoting=csv.QUOTE_ALL)
     for row_dict in req.rows:
-        writer.writerow(dict_to_row(row_dict))
+        smart = to_smart_row(row_dict)
+        if smart is not None:
+            writer.writerow(smart)
 
-    csv_bytes = ("﻿" + buf.getvalue()).encode("utf-8")
+    csv_bytes = buf.getvalue().encode("cp932", errors="replace")
 
     ym = f"{req.year}{req.month:02d}"
     out_dir = os.path.join(BASE_DIR, "output")
     os.makedirs(out_dir, exist_ok=True)
-    out_path = os.path.join(out_dir, f"yayoi_{ym}.csv")
+    out_path = os.path.join(out_dir, f"smart_{ym}.csv")
     with open(out_path, "wb") as f:
         f.write(csv_bytes)
 
-    filename = f"yayoi_{ym}.csv"
+    filename = f"smart_{ym}.csv"
     return StreamingResponse(
         io.BytesIO(csv_bytes),
         media_type="text/csv",

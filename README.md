@@ -19,6 +19,19 @@ python3 start.py
 
 ブラウザで `http://localhost:8000` を開き、月を選択してCSVをドラッグ＆ドロップ → 仕訳を確認 → ダウンロード。
 
+#### やよいへの取込手順
+
+1. 「カード用CSV」「銀行用CSV」を別々にダウンロード
+2. やよいの青色申告オンライン → **スマート取引取込** でCSVを取り込む
+3. 取引手段（勘定科目）を設定する
+
+| CSVファイル | 取引手段 |
+|------------|---------|
+| `smart_card_YYYYMM.csv` | 事業主借 |
+| `smart_bank_YYYYMM.csv` | 普通預金 |
+
+> 固定仕訳（売上計上・家賃振替）はCSVに含まれないため、弥生側で手動入力が必要です。
+
 ### CLI
 
 #### 1. 明細CSVを配置
@@ -42,7 +55,7 @@ python3 main.py --month 2026-07 --dry-run
 python3 main.py --month 2026-07
 ```
 
-`output/yayoi_202607.csv` が生成されます。やよいの「仕訳日記帳」→「インポート」から取り込んでください。
+`output/yayoi_202607.csv` が生成されます（参照用）。やよいへの取込は Web UI のダウンロード機能を使用してください。
 
 #### オプション
 
@@ -117,13 +130,19 @@ fixed_entries:
 
 ```
 csv-generator/
-├── main.py          # CLIエントリーポイント
-├── start.py         # Web UI起動
-├── api.py           # FastAPI バックエンド
-├── config.yaml      # CSV列定義
-├── rules.yaml       # 仕訳ルール・固定仕訳
-├── input/           # 明細CSVを置く
-├── output/          # 生成した仕訳CSVが出力される
-├── src/             # Pythonモジュール
-└── frontend/        # React SPA
+├── main.py               # CLIエントリーポイント
+├── start.py              # Web UI起動
+├── api.py                # FastAPI バックエンド
+├── config.yaml           # CSV列定義
+├── rules.yaml            # 仕訳ルール・固定仕訳
+├── input/                # 明細CSVを置く
+├── output/               # 生成したCSVが出力される
+├── src/
+│   ├── rule_engine.py    # キーワードマッチング
+│   ├── card_processor.py # カード明細処理
+│   ├── bank_processor.py # 銀行明細処理
+│   ├── fixed_entries.py  # 固定仕訳生成
+│   ├── yayoi_formatter.py  # 17列仕訳形式（内部処理用）
+│   └── smart_formatter.py  # スマート取引取込7列形式（ダウンロード出力用）
+└── frontend/             # React SPA
 ```

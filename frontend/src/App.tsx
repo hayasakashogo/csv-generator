@@ -77,8 +77,9 @@ export default function App() {
     }
   }, [cardFile, bankFile, year, month]);
 
-  const handleExport = useCallback(async () => {
-    if (rows.length === 0) return;
+  const handleExport = useCallback(async (source: "card" | "bank") => {
+    const filtered = rows.filter((r) => r.source === source);
+    if (filtered.length === 0) return;
     setExporting(true);
     setError(null);
 
@@ -86,7 +87,7 @@ export default function App() {
       const res = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows, year, month }),
+        body: JSON.stringify({ rows: filtered, year, month }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -94,7 +95,8 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `yayoi_${year}${String(month).padStart(2, "0")}.csv`;
+      const ym = `${year}${String(month).padStart(2, "0")}`;
+      a.download = `smart_${source}_${ym}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -155,14 +157,24 @@ export default function App() {
               <Play size={14} />
               {loading ? "処理中..." : "処理実行"}
             </button>
-            {processed && (
+            {processed && rows.some((r) => r.source === "card") && (
               <button
-                onClick={handleExport}
-                disabled={exporting || rows.length === 0}
+                onClick={() => handleExport("card")}
+                disabled={exporting}
                 className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={14} />
-                {exporting ? "生成中..." : `ダウンロード (${rows.length}件)`}
+                {exporting ? "生成中..." : "カード用CSV"}
+              </button>
+            )}
+            {processed && rows.some((r) => r.source === "bank") && (
+              <button
+                onClick={() => handleExport("bank")}
+                disabled={exporting}
+                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download size={14} />
+                {exporting ? "生成中..." : "銀行用CSV"}
               </button>
             )}
           </div>
