@@ -1,0 +1,19 @@
+*.local
+*.local.*
+.local/
+.playwright-mcp/
+
+# 明細CSV（個人情報）
+input/
+
+# 生成された仕訳CSV
+output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
