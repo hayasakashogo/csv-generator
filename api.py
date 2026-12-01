@@ -5,15 +5,13 @@ import io
 import os
 import tempfile
 import uuid
-from typing import Optional
-
 import yaml
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from src import bank_processor, card_processor, fixed_entries
+from src import card_processor
 from src.smart_formatter import to_smart_row
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -61,41 +59,21 @@ app = FastAPI(title="やよい仕訳CSV生成ツール")
 
 
 @app.post("/api/process")
-async def process(
-    year: int = Form(...),
-    month: int = Form(...),
-    card_file: Optional[UploadFile] = File(None),
-    bank_file: Optional[UploadFile] = File(None),
-):
+async def process(card_file: UploadFile = File(...)):
     config = load_yaml(os.path.join(BASE_DIR, "config.yaml"))
     rules = load_yaml(os.path.join(BASE_DIR, "rules.yaml"))
 
-    result: dict[str, list[dict]] = {"card": [], "bank": [], "fixed": []}
+    content = await card_file.read()
+    suffix = os.path.splitext(card_file.filename or "")[1] or ".csv"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(content)
+        tmp_path = tmp.name
+    try:
+        rows = card_processor.process(tmp_path, config, rules["card_rules"])
+    finally:
+        os.unlink(tmp_path)
 
-    for upload, source, rule_key in [
-        (card_file, "card", "card_rules"),
-        (bank_file, "bank", "bank_rules"),
-    ]:
-        if upload is None or upload.filename == "":
-            continue
-        content = await upload.read()
-        suffix = os.path.splitext(upload.filename)[1] or ".csv"
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            tmp.write(content)
-            tmp_path = tmp.name
-        try:
-            if source == "card":
-                rows = card_processor.process(tmp_path, config, rules[rule_key])
-            else:
-                rows = bank_processor.process(tmp_path, config, rules[rule_key])
-            result[source] = [row_to_dict(r, source) for r in rows]
-        finally:
-            os.unlink(tmp_path)
-
-    fixed_rows = fixed_entries.process(year, month, rules["fixed_entries"])
-    result["fixed"] = [row_to_dict(r, "fixed") for r in fixed_rows]
-
-    return result
+    return {"card": [row_to_dict(r, "card") for r in rows]}
 
 
 class ExportRequest(BaseModel):

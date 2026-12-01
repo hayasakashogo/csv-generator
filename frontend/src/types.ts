@@ -1,4 +1,4 @@
-export type Source = "card" | "bank" | "fixed" | "manual";
+export type Source = "card" | "manual";
 
 export interface JournalRow {
   id: string;
@@ -15,6 +15,4 @@ export interface JournalRow {
 
 export interface ProcessResponse {
   card: JournalRow[];
-  bank: JournalRow[];
-  fixed: JournalRow[];
 }

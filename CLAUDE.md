@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 
-三井住友カード（Vpass）とゆうちょ銀行の明細CSVから、やよいの青色申告オンライン用仕訳CSVを生成するツール。個人事業主・免税事業者用。CLI（`main.py`）と Web UI（`start.py`）の両方で動作する。
+三井住友カード（Vpass）の明細CSVから、やよいの青色申告オンライン用仕訳CSVを生成するツール。個人事業主・免税事業者用。CLI（`main.py`）と Web UI（`start.py`）の両方で動作する。
 
 ## 仕訳方式
 
@@ -10,7 +10,6 @@
 
 - カード利用 → `費用科目 / 事業主借` の1仕訳のみ
 - 引き落とし仕訳は不要（事業用口座には影響しない）
-- 銀行振込入金 → 売掛金の回収として処理（源泉徴収あり）
 - 開始月: 2026年7月〜
 
 ## ファイル構成
@@ -20,12 +19,10 @@
 | `main.py` | CLIエントリーポイント |
 | `start.py` | Web UI起動（FastAPI + React） |
 | `api.py` | FastAPI バックエンド |
-| `config.yaml` | CSV列インデックス・銀行ヘッダー行数 |
-| `rules.yaml` | カード仕訳ルール・銀行仕訳ルール・固定仕訳 |
+| `config.yaml` | カードCSVの列インデックス |
+| `rules.yaml` | カード仕訳ルール |
 | `src/rule_engine.py` | キーワードマッチング（上から優先、`*` はデフォルト） |
 | `src/card_processor.py` | カード明細処理（月ずれ・按分ロジック含む） |
-| `src/bank_processor.py` | 銀行明細処理（入金/出金を別処理） |
-| `src/fixed_entries.py` | 固定仕訳生成 |
 | `src/yayoi_formatter.py` | 弥生インポート形式の17列CSV行を生成（内部処理用） |
 | `src/smart_formatter.py` | スマート取引取込用7列CSV行を生成（ダウンロード出力用） |
 | `frontend/` | React SPA（TanStack Table、react-dropzone） |
@@ -46,13 +43,6 @@
 | 2 | 利用金額（円） |
 | 6 | 備考 |
 
-### 銀行明細（`input/bank_YYYYMM.csv`）
-
-- エンコード: cp932（Shift-JIS）
-- 先頭7行: 口座情報ヘッダー（スキップ）
-- 8行目: 列ヘッダー行（`取引日` `受入金額（円）` `払出金額（円）` `詳細１` `詳細２`）
-- マッチ対象テキスト: `詳細１ + " " + 詳細２` を結合したもの
-
 ## rules.yaml のルール設計
 
 ### card_rules
@@ -71,52 +61,11 @@
 
 貸方は常に `事業主借` のため `credit_account` は不要。
 
-### bank_rules
-
-`credit_account` を必ず指定する。
-
-| キー | 説明 |
-|-----|------|
-| `keywords` | card_rules と同じ（`=` プレフィックス対応） |
-| `debit_account` / `credit_account` | 借方・貸方科目 |
-| `tax` | 税区分（出力には反映されない） |
-| `memo` | 摘要ラベル。`month_offset` が 0 以外の場合は年月プレフィックス付き |
-| `month_offset` | 摘要の年月をずらす（-1: 前月、+1: 翌月）。0 の場合はプレフィックスなし |
-| `withholding_rate` | 源泉徴収率（例: `0.1021`）。指定時は2仕訳生成 |
-| `consumption_tax_rate` | 消費税率（源泉計算の税抜き換算用）。デフォルト `0.1` |
-| `withholding_account` | 源泉仕訳の借方科目。デフォルト `"仮払源泉所得税"` |
-| `withholding_memo` | 源泉仕訳の摘要ラベル。省略時は `memo` と同じ文言 |
-
-`credit_account` が `"売掛金"` のルールは **入金（受入金額）側にのみ適用**され、出金側では自動スキップ（`_INCOME_CREDIT_ACCOUNTS` で制御）。
-
-#### 源泉徴収の計算式
-
-```
-gross = round(入金額 / (1 - withholding_rate / (1 + consumption_tax_rate)))
-源泉額 = gross - 入金額
-```
-
-2仕訳生成: `普通預金/売掛金（入金額）` + `受取報酬の源泉徴収税/売掛金（源泉額）`
-
-### fixed_entries
-
-毎月指定日付で仕訳を生成。
-
-| キー | 説明 |
-|-----|------|
-| `day` | 日付。`"end"` で月末。月末を超える日は自動で月末に丸める |
-| `month_offset` | 仕訳月をずらす（-1: 前月末など） |
-| `debit_account` / `credit_account` | 借方・貸方科目 |
-| `amount` | 金額（固定） |
-| `debit_tax` / `credit_tax` | 各側の税区分（`tax` で両側を一括指定も可） |
-| `memo` | 摘要ラベル。`YYYY年MM月分{memo}` 形式で出力 |
-
 ## 摘要フォーマット
 
 - `memo` あり: `{year}年{month}月分{memo}` （例: `2026年6月分電気代`）
 - 月割: `{year}年{month}月分{memo}（月割）`
 - `memo` なし: CSV生データをそのまま使用（Amazon・交通費など）
-- 銀行出金で `month_offset=0` の場合: プレフィックスなしで `memo` をそのまま使用
 
 ## キーワードマッチング
 
@@ -133,14 +82,11 @@ gross = round(入金額 / (1 - withholding_rate / (1 + consumption_tax_rate)))
 7列固定（日付 / 入金 / 出金 / 摘要 / 軽減税率 / 部門 / 請求書区分）。
 エンコードは `cp932`（Shift-JIS）。摘要は80文字で切り捨て。
 
-カード用・銀行用を別々にダウンロードし、それぞれ弥生のスマート取引取込で「取引手段（勘定科目）」を設定する：
+`smart_card_YYYYMM.csv` をダウンロードし、弥生のスマート取引取込で取引手段（勘定科目）を「事業主借」に設定する。
 
-| CSVファイル | 取引手段（弥生側の設定） |
-|------------|----------------------|
-| `smart_card_YYYYMM.csv` | 事業主借 |
-| `smart_bank_YYYYMM.csv` | 普通預金 |
+Web UI の仕訳テーブル下部に、表示中タブの件数と金額合計を表示する（CLI も合計金額を出力）。
 
-固定仕訳（売上計上・家賃振替）は普通預金に関係しないため出力されない → 弥生側で手動入力。
+銀行明細・固定仕訳（売上計上・家賃振替）の機能は使用しないため削除済み → 必要な仕訳は弥生側で手動入力。
 
 内部処理（仕訳ルール適用・Web UI表示）は引き続き `src/yayoi_formatter.py` の17列形式を使用し、ダウンロード時のみ `src/smart_formatter.py` で7列に変換する。
 
