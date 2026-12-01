@@ -19,8 +19,6 @@ interface Props {
 const TABS: { key: Source | "all"; label: string }[] = [
   { key: "all", label: "全件" },
   { key: "card", label: "カード" },
-  { key: "bank", label: "銀行" },
-  { key: "fixed", label: "固定" },
   { key: "manual", label: "手動" },
 ];
 
@@ -289,11 +287,14 @@ export function JournalTable({ rows, onChange }: Props) {
     () => ({
       all: rows.length,
       card: rows.filter((r) => r.source === "card").length,
-      bank: rows.filter((r) => r.source === "bank").length,
-      fixed: rows.filter((r) => r.source === "fixed").length,
       manual: rows.filter((r) => r.source === "manual").length,
     }),
     [rows]
+  );
+
+  const totalAmount = useMemo(
+    () => filtered.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+    [filtered]
   );
 
   const columns = useMemo(() => [
@@ -501,6 +502,23 @@ export function JournalTable({ rows, onChange }: Props) {
               ))
             )}
           </tbody>
+          {filtered.length > 0 && (
+            <tfoot>
+              <tr className="border-t-2 border-border bg-muted/50 font-semibold">
+                {table.getVisibleLeafColumns().map((column) => (
+                  <td key={column.id} className="px-3 py-2">
+                    {column.id === "date" ? (
+                      <span className="text-sm">合計（{filtered.length}件）</span>
+                    ) : column.id === "amount" ? (
+                      <span className="block text-right tabular-nums">
+                        {totalAmount.toLocaleString("ja-JP")}
+                      </span>
+                    ) : null}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 

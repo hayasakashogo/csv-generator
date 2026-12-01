@@ -21,7 +21,6 @@ export default function App() {
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [cardFile, setCardFile] = useState<File | null>(null);
-  const [bankFile, setBankFile] = useState<File | null>(null);
   const [rows, setRows] = useState<JournalRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -37,28 +36,16 @@ export default function App() {
     }
   }, []);
 
-  const handleBankFile = useCallback((file: File) => {
-    setBankFile(file);
-    const detected = detectMonthFromFilename(file.name);
-    if (detected) {
-      setYear(detected.year);
-      setMonth(detected.month);
-    }
-  }, []);
-
   const handleProcess = useCallback(async () => {
-    if (!cardFile && !bankFile) {
-      setError("カードまたは銀行のCSVをアップロードしてください");
+    if (!cardFile) {
+      setError("カード明細のCSVをアップロードしてください");
       return;
     }
     setLoading(true);
     setError(null);
 
     const form = new FormData();
-    form.append("year", String(year));
-    form.append("month", String(month));
-    if (cardFile) form.append("card_file", cardFile);
-    if (bankFile) form.append("bank_file", bankFile);
+    form.append("card_file", cardFile);
 
     try {
       const res = await fetch("/api/process", { method: "POST", body: form });
@@ -67,18 +54,17 @@ export default function App() {
         throw new Error(text || `HTTP ${res.status}`);
       }
       const data = await res.json();
-      const all: JournalRow[] = [...data.card, ...data.bank, ...data.fixed];
-      setRows(all);
+      setRows(data.card as JournalRow[]);
       setProcessed(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "処理に失敗しました");
     } finally {
       setLoading(false);
     }
-  }, [cardFile, bankFile, year, month]);
+  }, [cardFile]);
 
-  const handleExport = useCallback(async (source: "card" | "bank") => {
-    const filtered = rows.filter((r) => r.source === source);
+  const handleExport = useCallback(async () => {
+    const filtered = rows.filter((r) => r.source === "card");
     if (filtered.length === 0) return;
     setExporting(true);
     setError(null);
@@ -96,7 +82,7 @@ export default function App() {
       const a = document.createElement("a");
       a.href = url;
       const ym = `${year}${String(month).padStart(2, "0")}`;
-      a.download = `smart_${source}_${ym}.csv`;
+      a.download = `smart_card_${ym}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -139,19 +125,13 @@ export default function App() {
               onFile={handleCardFile}
               onClear={() => setCardFile(null)}
             />
-            <UploadZone
-              label="銀行明細"
-              file={bankFile}
-              onFile={handleBankFile}
-              onClear={() => setBankFile(null)}
-            />
           </div>
 
           {/* アクション */}
           <div className="flex flex-col gap-2 mt-auto">
             <button
               onClick={handleProcess}
-              disabled={loading || (!cardFile && !bankFile)}
+              disabled={loading || !cardFile}
               className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <Play size={14} />
@@ -159,22 +139,12 @@ export default function App() {
             </button>
             {processed && rows.some((r) => r.source === "card") && (
               <button
-                onClick={() => handleExport("card")}
+                onClick={handleExport}
                 disabled={exporting}
                 className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={14} />
                 {exporting ? "生成中..." : "カード用CSV"}
-              </button>
-            )}
-            {processed && rows.some((r) => r.source === "bank") && (
-              <button
-                onClick={() => handleExport("bank")}
-                disabled={exporting}
-                className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Download size={14} />
-                {exporting ? "生成中..." : "銀行用CSV"}
               </button>
             )}
           </div>
